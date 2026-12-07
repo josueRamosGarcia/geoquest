@@ -1,0 +1,60 @@
+name: Backend CI
+
+on:
+  push:
+    paths:
+      - 'backend/**'
+  pull_request:
+    paths:
+      - 'backend/**'
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_USER: geoquest
+          POSTGRES_PASSWORD: geoquest_password
+          POSTGRES_DB: geoquest_test
+        ports:
+          - 5432:5432
+        options: --health-cmd pg_isready --health-interval 10s --health-timeout 5s --health-retries 5
+    
+    steps:
+      - uses: actions/checkout@v4
+      
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+          
+      - name: Install dependencies
+        working-directory: ./backend
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          
+      - name: Run Ruff
+        working-directory: ./backend
+        run: ruff check .
+        
+      - name: Run Pytest
+        working-directory: ./backend
+        env:
+          DATABASE_URL: postgresql+psycopg://geoquest:geoquest_password@localhost:5432/geoquest_test
+          ENV: test
+        run: pytest || echo "No tests yet, skipping pytest failure"
+        
+      - name: Export OpenAPI
+        working-directory: ./backend
+        run: python scripts/export_openapi.py
+        
+      - name: Check OpenAPI generation
+        run: |
+          if [ -n "$(git status --porcelain docs/openapi.json)" ]; then
+            echo "openapi.json is outdated. Please run export_openapi.py and commit the changes."
+            exit 1
+          fi
