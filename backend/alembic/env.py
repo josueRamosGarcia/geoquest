@@ -8,7 +8,7 @@ import sys
 # add parent dir to path
 sys.path.append(os.path.join(os.path.dirname(__file__), ".."))
 
-from app.models.base import Base
+from app.models import Base
 
 config = context.config
 
